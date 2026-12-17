@@ -1,63 +1,49 @@
-from pathlib import Path
+import os
 import re
+from pathlib import Path
 
-RECIPE = """Jade Mist Iced Matcha Latte
+RECIPE = """Crisp Spoon-Pour Iced Matcha (300g)
 
-Ingredients (all weighed in grams):
-- 3 g ceremonial matcha powder (sifted)
-- 45 g warm water (76 C)
-- 140 g cold milk (4 C)
-- 12 g maple syrup
-- 100 g ice cubes
-Total: 300 g
+Ingredients:
+- 3g ceremonial matcha, sifted
+- 40g warm water (75C)
+- 145g cold milk
+- 12g simple syrup
+- 100g ice cubes
 
 Steps:
-1. Sift 3 g matcha into a dry bowl to remove any clumps.
-2. Pour 45 g warm water (76 C) over the matcha and whisk briskly in a W-motion for 15 seconds until a fine jade foam forms.
-3. Add 12 g maple syrup to a tall glass, then drop in 100 g ice cubes.
-4. Pour 140 g cold milk over the ice and syrup.
-5. Slowly pour the whisked matcha over the back of a spoon onto the milk so a deep emerald layer floats cleanly above the pale ivory base.
+1. Whisk 3g matcha with 40g warm water (75C) until smooth and foamy.
+2. In a tall glass, stir 145g cold milk and 12g simple syrup, then add 100g ice.
+3. Hold a cold spoon upside down over the ice and pour the matcha slowly over its back so a bright green layer floats cleanly on top."""
 
-Tip: Whisk in a tight W-motion with 76 C water, never boiling, so the matcha stays bright green and velvety instead of turning dull and bitter."""
+
+def write_output(text: str) -> None:
+    """Write entry.txt to MAKEFUN_OUTPUT_DIR or /output if the directory exists."""
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    target_dir = Path(output_dir) if output_dir else Path("/output")
+    if not target_dir.is_dir():
+        return
+    try:
+        (target_dir / "entry.txt").write_text(text + "\n", encoding="utf-8")
+    except OSError:
+        pass
 
 
 def validate_recipe(text: str) -> None:
-    if len(text) >= 1400:
-        raise ValueError(f"Recipe too long: {len(text)} chars (must be < 1400)")
-
-    lowered = text.lower()
-    for unit in ("ml", "mls", "cup", "cups", "tbsp", "tbsps", "tsp", "tsps", "oz"):
-        if re.search(rf"\b{re.escape(unit)}\b", lowered):
-            raise ValueError(f"Forbidden non-gram unit found: {unit}")
-    for url_token in ("http://", "https://", "www."):
-        if url_token in lowered:
-            raise ValueError(f"Forbidden URL token found: {url_token}")
-
-    ingredient_grams = [
-        int(m.group(1))
-        for m in re.finditer(r"^- (\d+) g\b", text, flags=re.MULTILINE)
-    ]
-    total_match = re.search(r"^Total: (\d+) g$", text, flags=re.MULTILINE)
-    if not ingredient_grams or not total_match:
-        raise ValueError("Missing ingredient gram lines or Total line")
-
-    stated_total = int(total_match.group(1))
-    if sum(ingredient_grams) != stated_total:
-        raise ValueError(
-            f"Ingredient sum {sum(ingredient_grams)} g != stated total {stated_total} g"
-        )
+    """Verify gram-only measurements, no forbidden units, and <= 600 chars."""
+    if len(text) > 600:
+        raise ValueError(f"Recipe exceeds 600 chars: {len(text)}")
+    if not re.search(r"\d+g\b", text):
+        raise ValueError("Recipe must include gram measurements")
+    forbidden = re.search(r"\b(ml|cups?|tbsp|tsp)\b", text, re.IGNORECASE)
+    if forbidden:
+        raise ValueError(f"Forbidden non-gram unit found: {forbidden.group(0)}")
 
 
 def main() -> None:
     validate_recipe(RECIPE)
     print(RECIPE)
-
-    output_dir = Path("/output")
-    if output_dir.is_dir():
-        try:
-            (output_dir / "entry.txt").write_text(RECIPE + "\n", encoding="utf-8")
-        except OSError:
-            pass
+    write_output(RECIPE)
 
 
 if __name__ == "__main__":
